@@ -10,9 +10,8 @@ import { loadCatalog } from "../catalog";
 import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
 
-async function startServer() {
+export async function createApp(options: { serveStaticFiles?: boolean } = {}) {
   const app = express();
-  const server = createServer(app);
   // Configure body parser with larger size limit for file uploads
   app.all("/api/auth/*", async (req, res, next) => {
     try {
@@ -55,12 +54,21 @@ async function startServer() {
       createContext,
     })
   );
-  // development mode uses Vite, production mode uses static files
-  if (process.env.NODE_ENV === "development") {
-    await setupVite(app, server);
-  } else {
-    serveStatic(app);
+  if (options.serveStaticFiles) {
+    const server = createServer(app);
+    if (process.env.NODE_ENV === "development") {
+      await setupVite(app, server);
+    } else {
+      serveStatic(app);
+    }
   }
+
+  return app;
+}
+
+async function startServer() {
+  const app = await createApp({ serveStaticFiles: true });
+  const server = createServer(app);
 
   const port = Number(process.env.PORT || "3000");
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("Invalid PORT");
@@ -68,4 +76,6 @@ async function startServer() {
   server.listen(port, "0.0.0.0", () => console.log(`Server listening on port ${port}`));
 }
 
-startServer().catch(error => { console.error(error); process.exit(1); });
+if (process.env.VERCEL !== "1") {
+  startServer().catch(error => { console.error(error); process.exit(1); });
+}
